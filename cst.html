@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D粒子生日蛋糕</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&display=swap');
+        
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body { 
+            overflow: hidden; 
+            background: radial-gradient(circle at 50% 50%, #1a0a2e 0%, #0a0510 100%);
+            font-family: 'Ma Shan Zheng', cursive;
+            touch-action: none;
+        }
+        
+        #canvas-container { 
+            width: 100vw; 
+            height: 100vh; 
+            position: absolute; 
+            top: 0; 
+            left: 0;
+        }
+        
+        #ui-layer {
+            position: absolute;
+            top: 20px;
+            left: 0;
+            right: 0;
+            text-align: center;
+            z-index: 10;
+            pointer-events: none;
+        }
+        
+        h1 { 
+            color: #ffd966;
+            font-size: clamp(28px, 6vw, 56px);
+            margin: 0;
+            text-shadow: 0 0 20px rgba(255, 217, 102, 0.8),
+                         0 0 40px rgba(255, 170, 0, 0.6),
+                         0 0 60px rgba(255, 140, 0, 0.4);
+            animation: titleGlow 2s ease-in-out infinite alternate;
+            letter-spacing: 4px;
+        }
+        
+        @keyframes titleGlow {
+            from { 
+                text-shadow: 0 0 20px rgba(255, 217, 102, 0.8),
+                             0 0 40px rgba(255, 170, 0, 0.6),
+                             0 0 60px rgba(255, 140, 0, 0.4);
+                transform: scale(1);
+            }
+            to { 
+                text-shadow: 0 0 30px rgba(255, 217, 102, 1),
+                             0 0 60px rgba(255, 170, 0, 0.8),
+                             0 0 90px rgba(255, 140, 0, 0.6);
+                transform: scale(1.02);
+            }
+        }
+        
+        #instruction {
+            color: rgba(255, 217, 102, 0.85);
+            font-size: clamp(13px, 2.8vw, 20px);
+            margin-top: 12px;
+            text-shadow: 0 0 10px rgba(255, 217, 102, 0.5);
+        }
+        
+        /* 自定义祝福语面板 */
+        #wish-panel {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 20;
+            pointer-events: auto;
+            background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(10px);
+            padding: 20px 30px;
+            border-radius: 15px;
+            border: 2px solid rgba(255, 217, 102, 0.3);
+            box-shadow: 0 0 30px rgba(255, 170, 0, 0.3);
+            transition: all 0.3s;
+        }
+        
+        #wish-panel:hover {
+            border-color: rgba(255, 217, 102, 0.6);
+            box-shadow: 0 0 40px rgba(255, 170, 0, 0.5);
+        }
+        
+        #wish-input {
+            width: 280px;
+            padding: 12px 15px;
+            font-size: 16px;
+            font-family: 'Ma Shan Zheng', cursive;
+            background: rgba(255, 255, 255, 0.1);
+            border: 2px solid rgba(255, 217, 102, 0.4);
+            border-radius: 8px;
+            color: #ffd966;
+            outline: none;
+            transition: all 0.3s;
+            text-align: center;
+        }
+        
+        #wish-input::placeholder {
+            color: rgba(255, 217, 102, 0.5);
+        }
+        
+        #wish-input:focus {
+            background: rgba(255, 255, 255, 0.15);
+            border-color: #ffd966;
+            box-shadow: 0 0 15px rgba(255, 217, 102, 0.4);
+        }
+        
+        #add-wish-btn {
+            margin-left: 10px;
+            padding: 12px 24px;
+            font-size: 16px;
+            font-family: 'Ma Shan Zheng', cursive;
+            background: linear-gradient(135deg, #ffd966 0%, #ffaa00 100%);
+            border: none;
+            border-radius: 8px;
+            color: #8B0000;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 4px 15px rgba(255, 170, 0, 0.4);
+        }
+        
+        #add-wish-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(255, 170, 0, 0.6);
+        }
+        
+        #add-wish-btn:active {
+            transform: translateY(0);
+        }
+        
+        #loader {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #0a0510;
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            transition: opacity 0.5s;
+        }
+        
+        .spinner {
+            width: 60px;
+            height: 60px;
+            border: 4px solid rgba(255, 217, 102, 0.2);
+            border-top: 4px solid #ffd966;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .loading-text {
+            color: #ffd966;
+            margin-top: 20px;
+            font-size: 18px;
+            text-shadow: 0 0 10px rgba(255, 217, 102, 0.5);
+        }
+        
+        /* 响应式 */
+        @media (max-width: 600px) {
+            #wish-panel {
+                padding: 15px 20px;
+                bottom: 20px;
+            }
+            #wish-input {
+                width: 200px;
+                font-size: 14px;
+                padding: 10px;
+            }
+            #add-wish-btn {
+                padding: 10px 18px;
+                font-size: 14px;
+                margin-left: 8px;
+            }
+        }
+    </style>
+    
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+</head>
+<body>
+    <div id="loader">
+        <div class="spinner"></div>
+        <p class="loading-text">正在准备惊喜...</p>
+    </div>
+    
+    <div id="canvas-container"></div>
+    
+    <div id="ui-layer">
+        <h1>🎂 生日快乐 🎂</h1>
+        <p id="instruction">点击蛋糕查看祝福 ✨</p>
+    </div>
+    
+    <div id="wish-panel">
+        <input type="text" id="wish-input" placeholder="输入你的祝福语..." maxlength="20">
+        <button id="add-wish-btn">添加祝福</button>
+    </div>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+        import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+        import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+
+        // 默认祝福语
+        let WISHES = [
+            "生日快乐", "心想事成", "万事如意", 
+            "健康长寿", "笑口常开", "幸福美满",
+            "前程似锦", "岁岁平安", "吉祥如意"
+        ];
+
+        // 配置
+        const CONFIG = {
+            particleCount: 5000,
+            confettiCount: 300,
+            sparkleCount: 150,
+            cakeLayers: [
+                { radius: 9, height: 3.5, y: -7, color: 0x8B4513, creamColor: 0xFFFAF0 },
+                { radius: 7, height: 3, y: -3, color: 0xD2691E, creamColor: 0xFFE4E1 },
+                { radius: 5, height: 2.5, y: 0.5, color: 0xFF6B9D, creamColor: 0xFFF0F5 }
+            ]
+        };
+
+        let scene, camera, renderer, composer;
+        let particles = [];
+        let decorations = [];
+        let creamLayers = [];
+        let candle, flame, candleWick;
+        let wishCards = [];
+        let confetti = [];
+        let sparkles = [];
+        let smokeParticles = [];
+        let clock = new THREE.Clock();
+        let isExpanded = false;
+
+        function init() {
+            // 场景
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x0a0510);
+            scene.fog = new THREE.FogExp2(0x0a0510, 0.008);
+
+            // 相机
+            camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 3, 32);
+            camera.lookAt(0, 0, 0);
+
+            // 渲染器
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.toneMapping = THREE.ReinhardToneMapping;
+            renderer.toneMappingExposure = 1.8;
+            document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+            // 灯光
+            setupLights();
+
+            // 创建元素
+            createCakeLayers();
+            createCreamLayers();
+            createDecorations();
+            createCandle();
+            createConfetti();
+            createSparkles();
+            createSmokeParticles();
+            createWishCards();
+
+            // 后期处理
+            setupPostProcessing();
+
+            // 事件监听
+            renderer.domElement.addEventListener('pointerdown', toggleView);
+            window.addEventListener('resize', onWindowResize);
+            
+            // 添加祝福按钮
+            document.getElementById('add-wish-btn').addEventListener('click', addCustomWish);
+            document.getElementById('wish-input').addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') addCustomWish();
+            });
+
+            // 隐藏加载器
+            setTimeout(() => {
+                document.getElementById('loader').style.opacity = '0';
+                setTimeout(() => document.getElementById('loader').style.display = 'none', 500);
+            }, 1500);
+
+            animate();
+        }
+
+        function setupLights() {
+            const ambient = new THREE.AmbientLight(0xffffff, 0.6);
+            scene.add(ambient);
+
+            // 主光源（蜡烛光）
+            const topLight = new THREE.PointLight(0xffaa00, 150, 70);
+            topLight.position.set(0, 18, 5);
+            scene.add(topLight);
+
+            // 补光
+            const fillLight1 = new THREE.DirectionalLight(0xff8c00, 0.5);
+            fillLight1.position.set(-15, 10, 10);
+            scene.add(fillLight1);
+
+            const fillLight2 = new THREE.DirectionalLight(0xffd700, 0.4);
+            fillLight2.position.set(15, 5, -10);
+            scene.add(fillLight2);
+
+            // 环境光晕
+            const rimLight = new THREE.PointLight(0xff69b4, 30, 40);
+            rimLight.position.set(0, 0, -15);
+            scene.add(rimLight);
+        }
+
+        function createCakeLayers() {
+            const geometry = new THREE.SphereGeometry(0.09, 8, 8);
+            
+            CONFIG.cakeLayers.forEach((layer, layerIndex) => {
+                const particlesInLayer = Math.floor(CONFIG.particleCount / 3);
+                const material = new THREE.MeshStandardMaterial({ 
+                    color: layer.color,
+                    roughness: 0.5,
+                    metalness: 0.2,
+                    emissive: layer.color,
+                    emissiveIntensity: 0.1
+                });
+
+                for (let i = 0; i < particlesInLayer; i++) {
+                    const mesh = new THREE.Mesh(geometry, material);
+                    
+                    const angle = Math.random() * Math.PI * 2;
+                    const r = Math.sqrt(Math.random()) * layer.radius * 0.95;
+                    const h = Math.random() * layer.height;
+                    
+                    const x = Math.cos(angle) * r;
+                    const y = layer.y + h;
+                    const z = Math.sin(angle) * r;
+                    
+                    mesh.position.set(x, y, z);
+                    mesh.userData.originalPos = new THREE.Vector3(x, y, z);
+                    
+                    const expandDist = 22 + Math.random() * 12;
+                    const theta = Math.random() * Math.PI * 2;
+                    const phi = Math.acos(2 * Math.random() - 1);
+                    mesh.userData.expandPos = new THREE.Vector3(
+                        expandDist * Math.sin(phi) * Math.cos(theta),
+                        expandDist * Math.sin(phi) * Math.sin(theta),
+                        expandDist * Math.cos(phi)
+                    );
+                    
+                    scene.add(mesh);
+                    particles.push(mesh);
+                }
+            });
+        }
+
+        function createCreamLayers() {
+            CONFIG.cakeLayers.forEach((layer, index) => {
+                const creamGeometry = new THREE.SphereGeometry(0.08, 8, 8);
+                const creamMaterial = new THREE.MeshStandardMaterial({ 
+                    color: layer.creamColor,
+                    roughness: 0.2,
+                    metalness: 0.3,
+                    emissive: 0xffffff,
+                    emissiveIntensity: 0.15
+                });
+
+                const creamCount = 350;
+                for (let i = 0; i < creamCount; i++) {
+                    const mesh = new THREE.Mesh(creamGeometry, creamMaterial);
+                    
+                    const angle = Math.random() * Math.PI * 2;
+                    const r = Math.sqrt(Math.random()) * layer.radius * 0.98;
+                    const h = layer.y + layer.height;
+                    
+                    const x = Math.cos(angle) * r;
+                    const y = h + (Math.random() - 0.5) * 0.5;
+                    const z = Math.sin(angle) * r;
+                    
+                    mesh.position.set(x, y, z);
+                    mesh.userData.originalPos = new THREE.Vector3(x, y, z);
+                    
+                    const expandDist = 24 + Math.random() * 10;
+                    const theta = Math.random() * Math.PI * 2;
+                    const phi = Math.acos(2 * Math.random() - 1);
+                    mesh.userData.expandPos = new THREE.Vector3(
+                        expandDist * Math.sin(phi) * Math.cos(theta),
+                        expandDist * Math.sin(phi) * Math.sin(theta),
+                        expandDist * Math.cos(phi)
+                    );
+                    
+                    scene.add(mesh);
+                    creamLayers.push(mesh);
+                }
+            });
+        }
+
+        function createDecorations() {
+            CONFIG.cakeLayers.forEach((layer, index) => {
+                const ballCount = 8 - index;
+                const geometry = new THREE.SphereGeometry(0.5, 16, 16);
+                const material = new THREE.MeshStandardMaterial({ 
+                    color: 0xFF1493,
+                    roughness: 0.3,
+                    metalness: 0.5,
+                    emissive: 0xFF1493,
+                    emissiveIntensity: 0.3
+                });
+
+                for (let i = 0; i < ballCount; i++) {
+                    const mesh = new THREE.Mesh(geometry, material);
+                    const angle = (i / ballCount) * Math.PI * 2;
+                    const x = Math.cos(angle) * layer.radius * 0.85;
+                    const y = layer.y + layer.height + 0.3;
+                    const z = Math.sin(angle) * layer.radius * 0.85;
+                    
+                    mesh.position.set(x, y, z);
+                    mesh.userData.originalPos = new THREE.Vector3(x, y, z);
+                    
+                    const expandDist = 28 + Math.random() * 8;
+                    const theta = Math.random() * Math.PI * 2;
+                    const phi = Math.acos(2 * Math.random() - 1);
+                    mesh.userData.expandPos = new THREE.Vector3(
+                        expandDist * Math.sin(phi) * Math.cos(theta),
+                        expandDist * Math.sin(phi) * Math.sin(theta),
+                        expandDist * Math.cos(phi)
+                    );
+                    
+                    scene.add(mesh);
+                    decorations.push(mesh);
+                }
+            });
+        }
+
+        function createCandle() {
+            const candleGeometry = new THREE.CylinderGeometry(0.35, 0.35, 5, 16);
+            const candleMaterial = new THREE.MeshStandardMaterial({ 
+                color: 0xFFE4B5,
+                roughness: 0.5,
+                metalness: 0.2
+            });
+            candle = new THREE.Mesh(candleGeometry, candleMaterial);
+            candle.position.y = 5.5;
+            candle.userData.originalPos = new THREE.Vector3(0, 5.5, 0);
+            candle.userData.expandPos = new THREE.Vector3(0, 35, 0);
+            scene.add(candle);
+
+            const wickGeometry = new THREE.CylinderGeometry(0.05, 0.05, 0.8, 8);
+            const wickMaterial = new THREE.MeshStandardMaterial({ 
+                color: 0x2F4F4F,
+                roughness: 0.9
+            });
+            candleWick = new THREE.Mesh(wickGeometry, wickMaterial);
+            candleWick.position.y = 8.4;
+            candleWick.userData.originalPos = new THREE.Vector3(0, 8.4, 0);
+            candleWick.userData.expandPos = new THREE.Vector3(0, 37.5, 0);
+            scene.add(candleWick);
+
+            const flameGeometry = new THREE.SphereGeometry(0.6, 16, 16);
+            flameGeometry.scale(1, 1.5, 1);
+            const flameMaterial = new THREE.MeshBasicMaterial({ 
+                color: 0xFFA500,
+                transparent: true,
+                opacity: 0.95
+            });
+            flame = new THREE.Mesh(flameGeometry, flameMaterial);
+            flame.position.y = 9.2;
+            flame.userData.originalPos = new THREE.Vector3(0, 9.2, 0);
+            flame.userData.expandPos = new THREE.Vector3(0, 38.5, 0);
+            scene.add(flame);
+
+            const coreGeometry = new THREE.SphereGeometry(0.35, 16, 16);
+            coreGeometry.scale(1, 1.4, 1);
+            const coreMaterial = new THREE.MeshBasicMaterial({ 
+                color: 0xFFFF00,
+                transparent: true,
+                opacity: 0.9
+            });
+            const flameCore = new THREE.Mesh(coreGeometry, coreMaterial);
+            flameCore.position.set(0, 0, 0);
+            flame.add(flameCore);
+
+            const flameLight = new THREE.PointLight(0xFF6600, 100, 25);
+            flameLight.position.copy(flame.position);
+            scene.add(flameLight);
+            flame.userData.light = flameLight;
+        }
+
+        function createConfetti() {
+            const colors = [0xFF69B4, 0xFFD700, 0x00CED1, 0xFF6347, 0x9370DB, 0x32CD32];
+            const geometry = new THREE.PlaneGeometry(0.3, 0.5);
+            
+            for (let i = 0; i < CONFIG.confettiCount; i++) {
+                const material = new THREE.MeshBasicMaterial({ 
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    side: THREE.DoubleSide,
+                    transparent: true,
+                    opacity: 0
+                });
+                
+                const mesh = new THREE.Mesh(geometry, material);
+                mesh.position.set(0, 0, 0);
+                mesh.userData.velocity = new THREE.Vector3(
+                    (Math.random() - 0.5) * 8,
+                    Math.random() * 6 + 4,
+                    (Math.random() - 0.5) * 8
+                );
+                mesh.userData.rotationSpeed = new THREE.Vector3(
+                    Math.random() * 10,
+                    Math.random() * 10,
+                    Math.random() * 10
+                );
+                mesh.userData.active = false;
+                
+                scene.add(mesh);
+                confetti.push(mesh);
+            }
+        }
+
+        function createSparkles() {
+            const geometry = new THREE.SphereGeometry(0.08, 8, 8);
+            const material = new THREE.MeshBasicMaterial({ 
+                color: 0xFFFFFF,
+                transparent: true,
+                opacity: 0
+            });
+            
+            for (let i = 0; i < CONFIG.sparkleCount; i++) {
+                const mesh = new THREE.Mesh(geometry, material.clone());
+                const angle = Math.random() * Math.PI * 2;
+                const radius = 15 + Math.random() * 10;
+                
+                mesh.position.set(
+                    Math.cos(angle) * radius,
+                    (Math.random() - 0.5) * 20,
+                    Math.sin(angle) * radius
+                );
+                mesh.userData.basePos = mesh.position.clone();
+                mesh.userData.phase = Math.random() * Math.PI * 2;
+                mesh.userData.speed = 0.5 + Math.random() * 1.5;
+                
+                scene.add(mesh);
+                sparkles.push(mesh);
+            }
+        }
+
+        function createSmokeParticles() {
+            const geometry = new THREE.SphereGeometry(0.2, 8, 8);
+            
+            for (let i = 0; i < 20; i++) {
+                const material = new THREE.MeshBasicMaterial({ 
+                    color: 0xAAAAAA,
+                    transparent: true,
+                    opacity: 0
+                });
+                
+                const mesh = new THREE.Mesh(geometry, material);
+                mesh.position.copy(new THREE.Vector3(0, 9.2, 0));
+                mesh.userData.velocity = new THREE.Vector3(
+                    (Math.random() - 0.5) * 0.3,
+                    0.5 + Math.random() * 0.5,
+                    (Math.random() - 0.5) * 0.3
+                );
+                mesh.userData.life = 0;
+                mesh.userData.maxLife = 2 + Math.random();
+                
+                scene.add(mesh);
+                smokeParticles.push(mesh);
+            }
+        }
+
+        function createWishCards() {
+            WISHES.forEach((wish, index) => {
+                const card = createWishCard(wish, index);
+                scene.add(card);
+                wishCards.push(card);
+            });
+        }
+
+        function createWishCard(wish, index) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 1024;
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+            
+            // 渐变背景
+            const gradient = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+            gradient.addColorStop(0, '#FFD700');
+            gradient.addColorStop(0.5, '#FFA500');
+            gradient.addColorStop(1, '#FF8C00');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // 装饰边框
+            ctx.strokeStyle = '#8B0000';
+            ctx.lineWidth = 12;
+            ctx.strokeRect(20, 20, canvas.width - 40, canvas.height - 40);
+            
+            ctx.strokeStyle = '#FFD700';
+            ctx.lineWidth = 6;
+            ctx.strokeRect(35, 35, canvas.width - 70, canvas.height - 70);
+            
+            // 文字
+            ctx.font = 'bold 180px "Ma Shan Zheng"';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            
+            ctx.strokeStyle = '#8B0000';
+            ctx.lineWidth = 8;
+            ctx.strokeText(wish, 512, 256);
+            
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillText(wish, 512, 256);
+            
+            const texture = new THREE.CanvasTexture(canvas);
+            const material = new THREE.MeshBasicMaterial({ 
+                map: texture, 
+                transparent: true, 
+                opacity: 0,
+                side: THREE.DoubleSide
+            });
+            
+            const mesh = new THREE.Mesh(new THREE.PlaneGeometry(6, 3), material);
+            mesh.position.set(0, 0, 0);
+            mesh.userData.originalPos = new THREE.Vector3(0, 0, 0);
+            mesh.userData.originalScale = 0.01;
+            mesh.scale.setScalar(0.01);
+            
+            const angle = (index / WISHES.length) * Math.PI * 2;
+            const dist = 18;
+            mesh.userData.expandPos = new THREE.Vector3(
+                Math.cos(angle) * dist,
+                (index - WISHES.length / 2) * 2,
+                Math.sin(angle) * dist
+            );
+            
+            return mesh;
+        }
+
+        function addCustomWish() {
+            const input = document.getElementById('wish-input');
+            const wish = input.value.trim();
+            
+            if (wish && wish.length > 0) {
+                WISHES.push(wish);
+                
+                const index = WISHES.length - 1;
+                const card = createWishCard(wish, index);
+                scene.add(card);
+                wishCards.push(card);
+                
+                input.value = '';
+                
+                // 提示添加成功
+                input.placeholder = '祝福已添加！✨';
+                setTimeout(() => {
+                    input.placeholder = '输入你的祝福语...';
+                }, 2000);
+            }
+        }
+
+        function setupPostProcessing() {
+            composer = new EffectComposer(renderer);
+            const renderPass = new RenderPass(scene, camera);
+            composer.addPass(renderPass);
+
+            const bloomPass = new UnrealBloomPass(
+                new THREE.Vector2(window.innerWidth, window.innerHeight),
+                1.2,
+                0.7,
+                0.85
+            );
+            composer.addPass(bloomPass);
+        }
+
+        function toggleView() {
+            isExpanded = !isExpanded;
+            
+            if (isExpanded) {
+                confetti.forEach(c => {
+                    c.userData.active = true;
+                    c.position.set(0, 8, 0);
+                });
+            }
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            composer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const dt = clock.getDelta();
+            const time = clock.getElapsedTime();
+
+            scene.rotation.y += 0.12 * dt;
+
+            // 蛋糕粒子
+            [...particles, ...creamLayers, ...decorations].forEach(obj => {
+                const targetPos = isExpanded ? obj.userData.expandPos : obj.userData.originalPos;
+                obj.position.lerp(targetPos, 2.5 * dt);
+            });
+
+            // 蜡烛
+            [candle, candleWick, flame].forEach(obj => {
+                if (obj) {
+                    const targetPos = isExpanded ? obj.userData.expandPos : obj.userData.originalPos;
+                    obj.position.lerp(targetPos, 2.5 * dt);
+                }
+            });
+
+            // 火焰动画
+            if (flame) {
+                const flicker = Math.sin(time * 10) * 0.08;
+                flame.scale.y = 1.5 + flicker;
+                flame.scale.x = 1 + Math.sin(time * 8) * 0.06;
+                flame.scale.z = 1 + Math.cos(time * 8) * 0.06;
+                
+                flame.position.y = flame.userData.originalPos.y + Math.sin(time * 5) * 0.1;
+                
+                if (flame.userData.light) {
+                    flame.userData.light.position.copy(flame.position);
+                    flame.userData.light.intensity = 100 + Math.sin(time * 10) * 30;
+                }
+            }
+
+            // 烟雾粒子
+            smokeParticles.forEach(smoke => {
+                if (!isExpanded) {
+                    smoke.userData.life += dt;
+                    if (smoke.userData.life > smoke.userData.maxLife) {
+                        smoke.userData.life = 0;
+                        smoke.position.set(
+                            (Math.random() - 0.5) * 0.2,
+                            9.2,
+                            (Math.random() - 0.5) * 0.2
+                        );
+                        smoke.userData.velocity.set(
+                            (Math.random() - 0.5) * 0.3,
+                            0.5 + Math.random() * 0.5,
+                            (Math.random() - 0.5) * 0.3
+                        );
+                    }
+                    
+                    smoke.position.add(smoke.userData.velocity.clone().multiplyScalar(dt));
+                    smoke.userData.velocity.y -= 0.05 * dt;
+                    
+                    const lifeRatio = smoke.userData.life / smoke.userData.maxLife;
+                    smoke.material.opacity = (1 - lifeRatio) * 0.3;
+                    smoke.scale.setScalar(0.2 + lifeRatio * 0.8);
+                } else {
+                    smoke.material.opacity = 0;
+                }
+            });
+
+            // 五彩纸屑
+            confetti.forEach(c => {
+                if (c.userData.active) {
+                    c.position.add(c.userData.velocity.clone().multiplyScalar(dt));
+                    c.userData.velocity.y -= 9.8 * dt;
+                    
+                    c.rotation.x += c.userData.rotationSpeed.x * dt;
+                    c.rotation.y += c.userData.rotationSpeed.y * dt;
+                    c.rotation.z += c.userData.rotationSpeed.z * dt;
+                    
+                    c.material.opacity = Math.min(c.material.opacity + dt * 2, 0.9);
+                    
+                    if (c.position.y < -15) {
+                        c.userData.active = false;
+                        c.material.opacity = 0;
+                    }
+                }
+            });
+
+            // 星光闪烁
+            sparkles.forEach(sparkle => {
+                const phase = sparkle.userData.phase + time * sparkle.userData.speed;
+                sparkle.material.opacity = (Math.sin(phase) + 1) * 0.4;
+                sparkle.scale.setScalar(0.5 + Math.sin(phase) * 0.3);
+                
+                const wobble = Math.sin(time * 0.5 + sparkle.userData.phase) * 0.5;
+                sparkle.position.y = sparkle.userData.basePos.y + wobble;
+            });
+
+            // 祝福卡片
+            wishCards.forEach((card, index) => {
+                if (isExpanded) {
+                    const targetPos = card.userData.expandPos;
+                    card.position.lerp(targetPos, 2 * dt);
+                    card.lookAt(camera.position);
+                    card.scale.lerp(new THREE.Vector3(1, 1, 1), 3 * dt);
+                    card.material.opacity = THREE.MathUtils.lerp(card.material.opacity, 1, 4 * dt);
+                    
+                    const float = Math.sin(time * 2 + index * 0.5) * 0.3;
+                    card.position.y = card.userData.expandPos.y + float;
+                } else {
+                    card.position.lerp(card.userData.originalPos, 3 * dt);
+                    card.scale.lerp(new THREE.Vector3(0.01, 0.01, 0.01), 4 * dt);
+                    card.material.opacity = THREE.MathUtils.lerp(card.material.opacity, 0, 5 * dt);
+                }
+            });
+
+            composer.render();
+        }
+
+        init();
+    </script>
+</body>
+</html>
